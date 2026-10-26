@@ -36,4 +36,17 @@ def test_main_execution_list_is_sequential():
     ordinals = _main_execution_ordinals(SPECIFY_TEMPLATE.read_text(encoding="utf-8"))
 
     assert ordinals, "Could not find the main execution list in specify.md"
-    assert ordinals == list(range(1, 9))
+    assert ordinals == list(range(1, 10))
+
+
+def test_existing_spec_check_precedes_spec_creation():
+    """The first step must weigh reusing an existing spec before naming or creating a new one."""
+    text = SPECIFY_TEMPLATE.read_text(encoding="utf-8")
+    _, _, execution_flow = text.partition(MAIN_LIST_START)
+
+    reuse_step = execution_flow.find("1. **Decide whether this change belongs in an existing spec**")
+    short_name_step = execution_flow.find("2. **Generate a concise short name**")
+    create_step = execution_flow.find("4. **Create the spec feature directory**")
+
+    assert reuse_step != -1, "specify.md no longer checks for an existing spec first"
+    assert reuse_step < short_name_step < create_step

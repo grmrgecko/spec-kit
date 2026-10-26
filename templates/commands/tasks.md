@@ -146,6 +146,8 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.
 
+**Tests are proportionate**: When test tasks are generated, size each one to the smallest duration, data set, and load that demonstrates the requirement. Do not create soak, endurance, or multi-hour stability test tasks unless the spec states that duration as a requirement. A repeated-operation or short-window check covers the same risk in minutes.
+
 ### Checklist Format (REQUIRED)
 
 Every task MUST strictly follow this format:

@@ -59,7 +59,26 @@ The text the user typed after `__SPECKIT_COMMAND_SPECIFY__` in the triggering me
 
 Given that feature description, do this:
 
-1. **Generate a concise short name** (2-4 words) for the feature:
+1. **Decide whether this change belongs in an existing spec**:
+
+   Specs are organized by logical feature area, not by request. Before creating anything, check whether an existing spec already owns the behavior the user is describing.
+
+   - If the user explicitly asked for a new spec, or explicitly named the spec to update, follow that instruction and skip the rest of this step.
+   - Otherwise, list the directories under `specs/` (or under the parent of `SPECIFY_FEATURE_DIRECTORY` if the user provided one) and read the title, overview, user stories, and functional requirements of each `spec.md`. Stop reading as soon as the decision is clear.
+   - **Update an existing spec** when the description modifies, extends, refines, or fixes behavior that spec already describes, or adds something that only makes sense as part of that feature. Examples: a new option on an existing command, a changed validation rule, a newly discovered edge case, a bug fix in existing behavior, a follow-up ask about the same feature.
+   - **Create a new spec** when the description introduces a capability that stands on its own, with its own user stories and success criteria, even if it touches the same code as an existing spec.
+   - If two or more existing specs are equally plausible owners, or it is genuinely unclear whether the change is a refinement or a new capability, ask the user which spec to use before writing anything. List the candidates with one line each on why they fit, plus the option to create a new spec.
+
+   Record the decision (`CREATE` or `UPDATE <existing directory>`) and the reason for the completion report.
+
+   **When updating an existing spec**:
+   - Set `SPECIFY_FEATURE_DIRECTORY` to the existing directory and `SPEC_FILE` to its `spec.md`.
+   - Skip the short name in step 2 and the directory and file creation in step 4. Do not copy the template over the existing spec. Still persist `.specify/feature.json` as described in step 4.
+   - If a `before_specify` hook already created a branch, keep it. The branch and the spec directory are independent.
+   - In steps 7 and 8, integrate the change into the existing spec in place. Add or edit user stories, requirements, success criteria, edge cases, and assumptions so the spec reads as one coherent description of how the feature should now behave. Do not append a "changes" section or a second copy of any section. Keep existing IDs stable and continue the numbering for new ones. Append the new description to the `Input` line.
+   - If the directory already holds `plan.md`, `tasks.md`, or other downstream artifacts, leave them alone here and say in the completion report that they predate this change and need refreshing with `__SPECKIT_COMMAND_PLAN__` and `__SPECKIT_COMMAND_TASKS__`.
+
+2. **Generate a concise short name** (2-4 words) for the feature:
    - Analyze the feature description and extract the most meaningful keywords
    - Create a 2-4 word short name that captures the essence of the feature
    - Use action-noun format when possible (e.g., "add-user-auth", "fix-payment-bug")
@@ -71,13 +90,15 @@ Given that feature description, do this:
      - "Create a dashboard for analytics" → "analytics-dashboard"
      - "Fix payment processing timeout bug" → "fix-payment-timeout"
 
-2. **Branch creation** (optional, via hook):
+3. **Branch creation** (optional, via hook):
 
    If a `before_specify` hook ran successfully in the Pre-Execution Checks above, it will have created/switched to a git branch and output JSON containing `BRANCH_NAME` and `FEATURE_NUM`. Note these values for reference, but the branch name does **not** dictate the spec directory name.
 
    If the user explicitly provided `GIT_BRANCH_NAME`, pass it through to the hook so the branch script uses the exact value as the branch name (bypassing all prefix/suffix generation).
 
-3. **Create the spec feature directory**:
+4. **Create the spec feature directory**:
+
+   If step 1 decided to update an existing spec, skip the directory and file creation below. Only persist `.specify/feature.json` with the existing directory.
 
    Specs live under the default `specs/` directory unless the user explicitly provides `SPECIFY_FEATURE_DIRECTORY`.
 
@@ -110,11 +131,11 @@ Given that feature description, do this:
    - The spec directory name and the git branch name are independent — they may be the same but that is the user's choice
    - The spec directory and file are always created by this command, never by the hook
 
-4. Load the resolved active `spec-template` file to understand required sections.
+5. Load the resolved active `spec-template` file to understand required sections.
 
-5. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints.
+6. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints.
 
-6. Follow this execution flow:
+7. Follow this execution flow:
     1. Parse user description from arguments
        If empty: ERROR "No feature description provided"
     2. Extract key concepts from description
@@ -139,11 +160,11 @@ Given that feature description, do this:
     7. Identify Key Entities (if data involved)
     8. Return: SUCCESS (spec ready for planning)
 
-7. Write the specification to SPEC_FILE using the template structure, replacing placeholders with concrete details derived from the feature description (arguments) while preserving section order and headings.
+8. Write the specification to SPEC_FILE using the template structure, replacing placeholders with concrete details derived from the feature description (arguments) while preserving section order and headings.
 
-8. **Specification Quality Validation**: After writing the initial spec, validate it against quality criteria:
+9. **Specification Quality Validation**: After writing the initial spec, validate it against quality criteria:
 
-   a. **Create Spec Quality Checklist**: Generate a checklist file at `SPECIFY_FEATURE_DIRECTORY/checklists/requirements.md` using the checklist template structure with these validation items:
+   a. **Create Spec Quality Checklist**: Generate a checklist file at `SPECIFY_FEATURE_DIRECTORY/checklists/requirements.md` using the checklist template structure with these validation items. If the file already exists from an earlier run, replace it; the checklist validates the spec as it stands now:
 
       ```markdown
       # Specification Quality Checklist: [FEATURE NAME]
@@ -272,6 +293,8 @@ Check if `.specify/extensions.yml` exists in the project root.
 Report completion to the user with:
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
 - `SPEC_FILE` — the spec file path
+- Whether a new spec was created or an existing spec was updated, and why
+- When an existing spec was updated: any downstream artifacts in that directory (`plan.md`, `tasks.md`, ...) that now need refreshing
 - Checklist results summary
 - Readiness for the next phase (`__SPECKIT_COMMAND_CLARIFY__` or `__SPECKIT_COMMAND_PLAN__`)
 
@@ -279,6 +302,7 @@ Report completion to the user with:
 
 ## Quick Guidelines
 
+- Organize specs by logical feature area. One spec describes one coherent capability and grows as that capability changes. Do not create a spec per request.
 - Focus on **WHAT** users need and **WHY**.
 - Avoid HOW to implement (no tech stack, APIs, code structure).
 - Written for business stakeholders, not developers.
@@ -323,6 +347,7 @@ Success criteria must be:
 2. **Technology-agnostic**: No mention of frameworks, languages, databases, or tools
 3. **User-focused**: Describe outcomes from user/business perspective, not system internals
 4. **Verifiable**: Can be tested/validated without knowing implementation details
+5. **Proportionate to verify**: Checkable with a test that finishes in minutes, using the smallest duration, data set, or load that would expose a failure. Do not set endurance windows (hours or days of uptime, soak runs) unless the user asked for that specific duration.
 
 **Good examples**:
 
@@ -337,9 +362,11 @@ Success criteria must be:
 - "Database can handle 1000 TPS" (implementation detail, use user-facing metric)
 - "React components render efficiently" (framework-specific)
 - "Redis cache hit rate above 80%" (technology-specific)
+- "System runs for 24 hours without a crash" (endurance window nobody asked for; use "No errors or resource growth across 1,000 consecutive operations")
 
 ## Done When
 
+- [ ] Existing specs checked before creating a new one; create/update decision reported
 - [ ] Specification written to `SPEC_FILE` and validated against quality checklist
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with feature directory, spec file path, and checklist results

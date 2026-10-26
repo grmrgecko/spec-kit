@@ -108,6 +108,9 @@
 <!--
   ACTION REQUIRED: Define measurable success criteria.
   These must be technology-agnostic and measurable.
+  Keep them verifiable in minutes: pick the smallest duration, data set, or
+  load that would expose a failure. No soak or endurance windows (hours or
+  days of uptime) unless the user asked for that duration.
 -->
 
 ### Measurable Outcomes
