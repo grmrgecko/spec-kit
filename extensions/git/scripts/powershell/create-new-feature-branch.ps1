@@ -13,6 +13,7 @@ param(
     [Parameter()]
     [long]$Number = 0,
     [switch]$Timestamp,
+    [string]$SpecRoot = '',
     [switch]$Help,
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
     [string[]]$FeatureDescription
@@ -20,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Help) {
-    Write-Host "Usage: ./create-new-feature-branch.ps1 [-Json] [-DryRun] [-AllowExistingBranch] [-ShortName <name>] [-Number N] [-Timestamp] <feature description>"
+    Write-Host "Usage: ./create-new-feature-branch.ps1 [-Json] [-DryRun] [-AllowExistingBranch] [-ShortName <name>] [-Number N] [-Timestamp] [-SpecRoot <dir>] <feature description>"
     Write-Host ""
     Write-Host "Options:"
     Write-Host "  -Json               Output in JSON format"
@@ -29,10 +30,12 @@ if ($Help) {
     Write-Host "  -ShortName <name>   Provide a custom short name (2-4 words) for the branch"
     Write-Host "  -Number N           Specify branch number manually (overrides auto-detection)"
     Write-Host "  -Timestamp          Use timestamp prefix (YYYYMMDD-HHMMSS) instead of sequential numbering"
+    Write-Host "  -SpecRoot <dir>     Spec root scanned for existing feature numbers (default: SPECIFY_SPEC_ROOT, then specs)"
     Write-Host "  -Help               Show this help message"
     Write-Host ""
     Write-Host "Environment variables:"
     Write-Host "  GIT_BRANCH_NAME     Use this exact branch name, bypassing all prefix/suffix generation"
+    Write-Host "  SPECIFY_SPEC_ROOT   Default for -SpecRoot"
     Write-Host ""
     Write-Host "Configuration:"
     Write-Host "  branch_template     Optional git-config.yml template with {author}, {app}, {number}, {slug}"
@@ -52,7 +55,7 @@ if ($Number -lt 0) {
 }
 
 if (-not $FeatureDescription -or $FeatureDescription.Count -eq 0) {
-    Write-Error "Usage: ./create-new-feature-branch.ps1 [-Json] [-DryRun] [-AllowExistingBranch] [-ShortName <name>] [-Number N] [-Timestamp] <feature description>"
+    Write-Error "Usage: ./create-new-feature-branch.ps1 [-Json] [-DryRun] [-AllowExistingBranch] [-ShortName <name>] [-Number N] [-Timestamp] [-SpecRoot <dir>] <feature description>"
     exit 1
 }
 
@@ -260,7 +263,16 @@ if (Get-Command Test-HasGit -ErrorAction SilentlyContinue) {
 
 Set-Location $repoRoot
 
-$specsDir = Join-Path $repoRoot 'specs'
+# The spec root is resolved (and validated) by the core resolver. Without it, a
+# requested spec root cannot be honored, so refuse rather than numbering
+# against the wrong directory.
+if (Get-Command Resolve-SpecRoot -CommandType Function -ErrorAction SilentlyContinue) {
+    $specsDir = Resolve-SpecRoot -RepoRoot $repoRoot -SpecRoot $SpecRoot
+} elseif ($SpecRoot -or $env:SPECIFY_SPEC_ROOT) {
+    throw "-SpecRoot and SPECIFY_SPEC_ROOT require updated Spec Kit core scripts (common.ps1 with Resolve-SpecRoot), which were not found."
+} else {
+    $specsDir = Join-Path $repoRoot 'specs'
+}
 $configFile = Join-Path $repoRoot ".specify/extensions/git/git-config.yml"
 
 function Read-GitConfigValue {

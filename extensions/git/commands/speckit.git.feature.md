@@ -62,6 +62,8 @@ Run the appropriate script based on your platform:
 - **PowerShell**: `.specify/extensions/git/scripts/powershell/create-new-feature-branch.ps1 -Json -ShortName "<short-name>" "<feature description>"`
 - **PowerShell (timestamp)**: `.specify/extensions/git/scripts/powershell/create-new-feature-branch.ps1 -Json -Timestamp -ShortName "<short-name>" "<feature description>"`
 
+If the calling command chose a spec root other than `specs/` (for example `apps/web/specs` in a project with sub projects), add `--spec-root "<spec root>"` (PowerShell: `-SpecRoot "<spec root>"`) so numbering counts the features already under that spec root. The script also honors the `SPECIFY_SPEC_ROOT` environment variable.
+
 **IMPORTANT**:
 - Do NOT pass `--number` — the script determines the correct next number automatically
 - Always include the JSON flag (`--json` for Bash, `-Json` for PowerShell) so the output can be parsed reliably

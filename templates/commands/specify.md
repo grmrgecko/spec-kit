@@ -57,6 +57,21 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 The text the user typed after `__SPECKIT_COMMAND_SPECIFY__` in the triggering message **is** the feature description. Assume you always have it available in this conversation even if `{ARGS}` appears literally below. Do not ask the user to repeat it unless they provided an empty command.
 
+### Spec Root
+
+The spec root is the directory that holds feature directories. It is `specs/` unless the project has sub projects that keep their own specs (for example `apps/web/specs`). Resolve it in this order:
+
+1. If the user explicitly named a spec root (for example `--spec-root apps/web/specs` in the arguments), use it and remove the `--spec-root <dir>` token from the feature description. If the user explicitly provided `SPECIFY_FEATURE_DIRECTORY`, its parent directory is the spec root.
+2. Otherwise, if the `SPECIFY_SPEC_ROOT` environment variable is set, use it.
+3. Otherwise, if `.specify/spec-roots.yml` exists, read its `spec_roots` list. Each entry has a `path` and a `description`. Pick the entry whose description matches the feature description. If more than one entry fits, or none clearly does, ask the user which one to use and list each `path` with its description. If the file cannot be parsed, tell the user (include the parser error) and ask which spec root to use.
+4. Otherwise, use `specs/`.
+
+A relative spec root is relative to the project root (the directory that contains `.specify/`). The spec root's parent directory must already exist. If it does not, stop and tell the user instead of creating it, because the path is probably a typo. Create the spec root itself if it does not exist yet. Call the result `SPEC_ROOT` and name it in the completion report.
+
+This choice depends only on the user input and the project files, so when a `before_specify` hook creates a git branch, resolve `SPEC_ROOT` before running that hook and pass `--spec-root SPEC_ROOT` (PowerShell: `-SpecRoot SPEC_ROOT`) to its script. Branch numbering then also counts the features already in `SPEC_ROOT`.
+
+### Steps
+
 Given that feature description, do this:
 
 1. **Decide whether this change belongs in an existing spec**:
@@ -64,7 +79,7 @@ Given that feature description, do this:
    Specs are organized by logical feature area, not by request. Before creating anything, check whether an existing spec already owns the behavior the user is describing.
 
    - If the user explicitly asked for a new spec, or explicitly named the spec to update, follow that instruction and skip the rest of this step.
-   - Otherwise, list the directories under `specs/` (or under the parent of `SPECIFY_FEATURE_DIRECTORY` if the user provided one) and read the title, overview, user stories, and functional requirements of each `spec.md`. Stop reading as soon as the decision is clear.
+   - Otherwise, list the directories under `SPEC_ROOT` and read the title, overview, user stories, and functional requirements of each `spec.md`. Stop reading as soon as the decision is clear.
    - **Update an existing spec** when the description modifies, extends, refines, or fixes behavior that spec already describes, or adds something that only makes sense as part of that feature. Examples: a new option on an existing command, a changed validation rule, a newly discovered edge case, a bug fix in existing behavior, a follow-up ask about the same feature.
    - **Create a new spec** when the description introduces a capability that stands on its own, with its own user stories and success criteria, even if it touches the same code as an existing spec.
    - If two or more existing specs are equally plausible owners, or it is genuinely unclear whether the change is a refinement or a new capability, ask the user which spec to use before writing anything. List the candidates with one line each on why they fit, plus the option to create a new spec.
@@ -100,16 +115,16 @@ Given that feature description, do this:
 
    If step 1 decided to update an existing spec, skip the directory and file creation below. Only persist `.specify/feature.json` with the existing directory.
 
-   Specs live under the default `specs/` directory unless the user explicitly provides `SPECIFY_FEATURE_DIRECTORY`.
+   Specs live under `SPEC_ROOT` (chosen in the Spec Root section) unless the user explicitly provides `SPECIFY_FEATURE_DIRECTORY`.
 
    **Resolution order for `SPECIFY_FEATURE_DIRECTORY`**:
    1. If the user explicitly provided `SPECIFY_FEATURE_DIRECTORY` (e.g., via environment variable, argument, or configuration), use it as-is
-   2. Otherwise, auto-generate it under `specs/`:
+   2. Otherwise, auto-generate it under `SPEC_ROOT`:
       - Check `.specify/init-options.json` for `feature_numbering` (preferred) or `branch_numbering` (deprecated, migration only — will be removed in a future release)
       - If `"timestamp"`: prefix is `YYYYMMDD-HHMMSS` (current timestamp)
-      - If `"sequential"` or absent: prefix is `NNN` (next available 3-digit number after scanning existing directories in `specs/`)
+      - If `"sequential"` or absent: prefix is `NNN` (next available 3-digit number after scanning existing directories in `SPEC_ROOT`; each spec root numbers its features independently)
       - Construct the directory name: `<prefix>-<short-name>` (e.g., `003-user-auth` or `20260319-143022-user-auth`)
-      - Set `SPECIFY_FEATURE_DIRECTORY` to `specs/<directory-name>`
+      - Set `SPECIFY_FEATURE_DIRECTORY` to `SPEC_ROOT/<directory-name>` (e.g., `specs/003-user-auth` or `apps/web/specs/003-user-auth`)
       - If `branch_numbering` was used (and `feature_numbering` was absent), emit a one-line warning: "⚠️ `branch_numbering` in init-options.json is deprecated. Rename to `feature_numbering`."
 
    **Create the directory and spec file**:
@@ -123,7 +138,7 @@ Given that feature description, do this:
        "feature_directory": "<resolved feature dir>"
      }
      ```
-     Write the actual resolved directory path value (for example, `specs/003-user-auth`), not the literal string `SPECIFY_FEATURE_DIRECTORY`.
+     Write the actual resolved directory path value, relative to the project root (for example, `specs/003-user-auth` or `apps/web/specs/003-user-auth`), not the literal string `SPECIFY_FEATURE_DIRECTORY`.
      This allows downstream commands (`__SPECKIT_COMMAND_PLAN__`, `__SPECKIT_COMMAND_TASKS__`, etc.) to locate the feature directory without relying on git branch name conventions.
 
    **IMPORTANT**:
@@ -133,7 +148,7 @@ Given that feature description, do this:
 
 5. Load the resolved active `spec-template` file to understand required sections.
 
-6. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints.
+6. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints. **IF EXISTS**: Also load `constitution.md` in `SPEC_ROOT`, the sub project constitution. It adds to the project constitution, and where the two conflict, the sub project constitution wins for this feature.
 
 7. Follow this execution flow:
     1. Parse user description from arguments
@@ -291,6 +306,7 @@ Check if `.specify/extensions.yml` exists in the project root.
 ## Completion Report
 
 Report completion to the user with:
+- `SPEC_ROOT`: the spec root the feature lives under
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
 - `SPEC_FILE` — the spec file path
 - Whether a new spec was created or an existing spec was updated, and why

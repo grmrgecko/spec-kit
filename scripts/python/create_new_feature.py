@@ -17,6 +17,7 @@ try:
         TemplateResolutionError,
         get_repo_root,
         persist_feature_json,
+        resolve_spec_root,
         resolve_template_content,
     )
 except ImportError:  # pragma: no cover - direct execution from unusual cwd
@@ -25,6 +26,7 @@ except ImportError:  # pragma: no cover - direct execution from unusual cwd
         TemplateResolutionError,
         get_repo_root,
         persist_feature_json,
+        resolve_spec_root,
         resolve_template_content,
     )
 
@@ -77,7 +79,8 @@ def _persistence_assignments(
 def _usage(argv0: str) -> str:
     return (
         f"Usage: {argv0} [--json] [--dry-run] [--allow-existing-branch] "
-        "[--short-name <name>] [--number N] [--timestamp] <feature_description>"
+        "[--short-name <name>] [--number N] [--timestamp] [--spec-root <dir>] "
+        "<feature_description>"
     )
 
 
@@ -91,12 +94,14 @@ Options:
   --short-name <name> Provide a custom short name (2-4 words) for the feature
   --number N          Prefer a feature number (auto-corrected if its specs prefix exists)
   --timestamp         Use timestamp prefix (YYYYMMDD-HHMMSS) instead of sequential numbering
+  --spec-root <dir>   Directory that holds feature directories (default: SPECIFY_SPEC_ROOT, then specs)
   --help, -h          Show this help message
 
 Examples:
   {argv0} 'Add user authentication system' --short-name 'user-auth'
   {argv0} 'Implement OAuth2 integration for API' --number 5
   {argv0} --timestamp --short-name 'user-auth' 'Add user authentication'
+  {argv0} --spec-root apps/web/specs --short-name 'login' 'Add login page'
 """
 
 
@@ -108,6 +113,7 @@ class Args:
     short_name: str = ""
     branch_number: str = ""
     use_timestamp: bool = False
+    spec_root: str = ""
     description: str = ""
 
 
@@ -118,6 +124,7 @@ def _parse_args(argv: list[str], argv0: str) -> Args:
     short_name = ""
     branch_number = ""
     use_timestamp = False
+    spec_root = ""
     rest: list[str] = []
 
     i = 0
@@ -140,6 +147,12 @@ def _parse_args(argv: list[str], argv0: str) -> Args:
                 branch_number = argv[i]
         elif arg == "--timestamp":
             use_timestamp = True
+        elif arg == "--spec-root":
+            if i + 1 >= len(argv) or not argv[i + 1] or argv[i + 1].startswith("--"):
+                print("Error: --spec-root requires a value", file=sys.stderr)
+                raise SystemExit(1)
+            i += 1
+            spec_root = argv[i]
         elif arg in {"--help", "-h"}:
             sys.stdout.write(_help_text(argv0))
             raise SystemExit(0)
@@ -165,6 +178,7 @@ def _parse_args(argv: list[str], argv0: str) -> Args:
         short_name=short_name,
         branch_number=branch_number,
         use_timestamp=use_timestamp,
+        spec_root=spec_root,
         description=description,
     )
 
@@ -268,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(list(argv if argv is not None else sys.argv[1:]), argv0)
 
     repo_root = get_repo_root(Path(__file__))
-    specs_dir = repo_root / "specs"
+    specs_dir = resolve_spec_root(repo_root, args.spec_root)
     if not args.dry_run:
         specs_dir.mkdir(parents=True, exist_ok=True)
 
@@ -430,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         # Persist to .specify/feature.json so downstream commands can find the
         # feature, unless the orchestrator opted out via SPECIFY_FEATURE_NO_PERSIST (#4129).
         if os.environ.get("SPECIFY_FEATURE_NO_PERSIST", "") not in ("1", "true"):
-            persist_feature_json(repo_root, f"specs/{branch_name}")
+            persist_feature_json(repo_root, str(feature_dir))
 
         # Inform the user how to set feature state in their own shell.
         feature_assignment, directory_assignment = _persistence_assignments(

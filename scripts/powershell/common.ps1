@@ -96,6 +96,44 @@ function Get-RepoRoot {
     return (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../../..")).Path
 }
 
+# Resolve the spec root: the directory that holds feature directories.
+# -SpecRoot falls back to $env:SPECIFY_SPEC_ROOT, then 'specs'. A relative value
+# is joined to the project root. The spec root may not exist yet, but its parent
+# must, so a typo in a sub project name errors instead of creating a new
+# directory tree. Mirrors resolve_spec_root in common.sh. Uses only
+# [System.IO.Path] members that exist in .NET Framework (Windows PowerShell 5.1).
+function Resolve-SpecRoot {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepoRoot,
+        [string]$SpecRoot = ''
+    )
+
+    $value = $SpecRoot
+    if (-not $value) { $value = $env:SPECIFY_SPEC_ROOT }
+    if (-not $value) { $value = 'specs' }
+
+    $candidate = $value
+    if (-not [System.IO.Path]::IsPathRooted($candidate)) {
+        $candidate = Join-Path $RepoRoot $candidate
+    }
+    $candidate = [System.IO.Path]::GetFullPath($candidate)
+    $trimmed = $candidate.TrimEnd('/', '\')
+    if ($trimmed.Length -ge [System.IO.Path]::GetPathRoot($candidate).Length) {
+        $candidate = $trimmed
+    }
+
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+        [Console]::Error.WriteLine("ERROR: Spec root is not a directory: $value")
+        exit 1
+    }
+    $parent = Split-Path -Parent $candidate
+    if (-not $parent -or -not (Test-Path -LiteralPath $parent -PathType Container)) {
+        [Console]::Error.WriteLine("ERROR: Spec root parent directory does not exist: $value")
+        exit 1
+    }
+    return $candidate
+}
+
 function Get-CurrentBranch {
     # Return feature name from explicit state only.
     # Feature state is set by SPECIFY_FEATURE (from create-new-feature or

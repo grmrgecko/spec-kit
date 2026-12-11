@@ -68,7 +68,7 @@ Execution steps:
    - If JSON parsing fails, abort and instruct user to re-run `__SPECKIT_COMMAND_SPECIFY__` or verify feature branch environment.
    - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
-2. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints.
+2. **IF EXISTS**: Load `/memory/constitution.md` for project principles and governance constraints. **IF EXISTS**: Also load the sub project constitution, `constitution.md` in the parent directory of FEATURE_DIR (the spec root). It adds to the project constitution and wins where the two conflict.
 
 3. Load the current spec file. Perform a structured ambiguity & coverage scan using this taxonomy. For each category, mark status: Clear / Partial / Missing. Produce an internal coverage map used for prioritization (do not output raw map unless no questions will be asked).
 

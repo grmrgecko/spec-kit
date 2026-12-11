@@ -13,6 +13,7 @@ ALLOW_EXISTING=false
 SHORT_NAME=""
 BRANCH_NUMBER=""
 USE_TIMESTAMP=false
+SPEC_ROOT_ARG=""
 ARGS=()
 i=1
 while [ $i -le $# ]; do
@@ -60,8 +61,21 @@ while [ $i -le $# ]; do
         --timestamp)
             USE_TIMESTAMP=true
             ;;
+        --spec-root)
+            if [ $((i + 1)) -gt $# ]; then
+                echo 'Error: --spec-root requires a value' >&2
+                exit 1
+            fi
+            i=$((i + 1))
+            next_arg="${!i}"
+            if [[ -z "$next_arg" || "$next_arg" == --* ]]; then
+                echo 'Error: --spec-root requires a value' >&2
+                exit 1
+            fi
+            SPEC_ROOT_ARG="$next_arg"
+            ;;
         --help|-h)
-            echo "Usage: $0 [--json] [--dry-run] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] <feature_description>"
+            echo "Usage: $0 [--json] [--dry-run] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] [--spec-root <dir>] <feature_description>"
             echo ""
             echo "Options:"
             echo "  --json              Output in JSON format"
@@ -70,10 +84,12 @@ while [ $i -le $# ]; do
             echo "  --short-name <name> Provide a custom short name (2-4 words) for the branch"
             echo "  --number N          Specify branch number manually (overrides auto-detection)"
             echo "  --timestamp         Use timestamp prefix (YYYYMMDD-HHMMSS) instead of sequential numbering"
+            echo "  --spec-root <dir>   Spec root scanned for existing feature numbers (default: SPECIFY_SPEC_ROOT, then specs)"
             echo "  --help, -h          Show this help message"
             echo ""
             echo "Environment variables:"
             echo "  GIT_BRANCH_NAME     Use this exact branch name, bypassing all prefix/suffix generation"
+            echo "  SPECIFY_SPEC_ROOT   Default for --spec-root"
             echo ""
             echo "Configuration:"
             echo "  branch_template     Optional git-config.yml template with {author}, {app}, {number}, {slug}"
@@ -95,7 +111,7 @@ done
 
 FEATURE_DESCRIPTION="${ARGS[*]}"
 if [ -z "$FEATURE_DESCRIPTION" ]; then
-    echo "Usage: $0 [--json] [--dry-run] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] <feature_description>" >&2
+    echo "Usage: $0 [--json] [--dry-run] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] [--spec-root <dir>] <feature_description>" >&2
     exit 1
 fi
 
@@ -299,7 +315,17 @@ fi
 
 cd "$REPO_ROOT"
 
-SPECS_DIR="$REPO_ROOT/specs"
+# The spec root is resolved (and validated) by the core resolver. Without it, a
+# requested spec root cannot be honored, so refuse rather than numbering
+# against the wrong directory.
+if type resolve_spec_root >/dev/null 2>&1; then
+    SPECS_DIR=$(resolve_spec_root "$REPO_ROOT" "$SPEC_ROOT_ARG") || exit 1
+elif [ -n "$SPEC_ROOT_ARG" ] || [ -n "${SPECIFY_SPEC_ROOT:-}" ]; then
+    echo "Error: --spec-root and SPECIFY_SPEC_ROOT require updated Spec Kit core scripts (common.sh with resolve_spec_root), which were not found." >&2
+    exit 1
+else
+    SPECS_DIR="$REPO_ROOT/specs"
+fi
 CONFIG_FILE="$REPO_ROOT/.specify/extensions/git/git-config.yml"
 
 read_git_config_value() {

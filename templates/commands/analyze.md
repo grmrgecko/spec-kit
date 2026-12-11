@@ -57,7 +57,7 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 **STRICTLY READ-ONLY**: Do **not** modify any files. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
 
-**Constitution Authority**: The project constitution (`/memory/constitution.md`) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `__SPECKIT_COMMAND_ANALYZE__`.
+**Constitution Authority**: The project constitution (`/memory/constitution.md`), together with the sub project constitution (`constitution.md` in the parent directory of FEATURE_DIR) when one exists, is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `__SPECKIT_COMMAND_ANALYZE__`.
 
 ## Execution Steps
 
@@ -102,6 +102,7 @@ Load only the minimal necessary context from each artifact:
 **From constitution:**
 
 - Load `/memory/constitution.md` for principle validation
+- **IF EXISTS**: Load the sub project constitution, `constitution.md` in the parent directory of FEATURE_DIR (the spec root). It adds to the project constitution and wins where the two conflict
 
 ### 3. Build Semantic Models
 

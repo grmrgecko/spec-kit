@@ -72,6 +72,40 @@ get_repo_root() {
     (cd "$script_dir/../../.." && pwd)
 }
 
+# Resolve the spec root: the directory that holds feature directories.
+# Usage: resolve_spec_root <repo_root> [<value>]
+#
+# <value> falls back to SPECIFY_SPEC_ROOT, then "specs". A relative value is
+# joined to the project root, so `apps/web/specs` targets a sub project of a
+# repo that has one .specify/ at its root. The spec root itself may not exist
+# yet, but its parent must: a typo in a sub project name is an error instead
+# of a silently created directory tree. Echoes the absolute spec root.
+resolve_spec_root() {
+    local repo_root="$1"
+    local value="${2:-${SPECIFY_SPEC_ROOT:-specs}}"
+    local candidate="$value"
+    [[ "$candidate" != /* ]] && candidate="$repo_root/$candidate"
+    while [[ "$candidate" == */ && "$candidate" != "/" ]]; do
+        candidate="${candidate%/}"
+    done
+
+    if [[ -e "$candidate" && ! -d "$candidate" ]]; then
+        echo "ERROR: Spec root is not a directory: $value" >&2
+        return 1
+    fi
+    if [[ -d "$candidate" ]]; then
+        (CDPATH="" cd -- "$candidate" && pwd)
+        return
+    fi
+
+    local parent
+    if ! parent="$(CDPATH="" cd -- "$(dirname -- "$candidate")" 2>/dev/null && pwd)"; then
+        echo "ERROR: Spec root parent directory does not exist: $value" >&2
+        return 1
+    fi
+    printf '%s/%s\n' "${parent%/}" "$(basename -- "$candidate")"
+}
+
 # Get current feature name from explicit state only.
 # Returns the feature identifier or empty string if none is set.
 # Feature state is set by SPECIFY_FEATURE (from create-new-feature or

@@ -74,9 +74,29 @@ and commands read the constitution at runtime and are not modified here.
 
 ## Outline
 
-You are updating the project constitution at `.specify/memory/constitution.md`. The active
-constitution scaffold is resolved at command time from `constitution-template` through the Spec Kit
-preset/template resolution stack.
+You are updating a constitution file, `TARGET`. The active constitution scaffold is resolved at
+command time from `constitution-template` through the Spec Kit preset/template resolution stack.
+
+**Choose `TARGET`** before step 1:
+
+- By default, `TARGET` is the project constitution, `.specify/memory/constitution.md`.
+- If the user names a spec root (for example `--spec-root apps/web/specs`) or a sub project listed
+  under `spec_roots` in `.specify/spec-roots.yml`, `TARGET` is the sub project constitution,
+  `constitution.md` in that spec root. A relative spec root is relative to the project root. If the
+  spec root's parent directory does not exist, stop and tell the user. If the named sub project
+  matches more than one `spec_roots` entry, ask which one.
+
+A sub project constitution adds to the project constitution, and where the two conflict it wins for
+features under that spec root. When `TARGET` is a sub project constitution:
+
+- Read `.specify/memory/constitution.md` for context, but do not modify it.
+- Write only the principles and sections that add to or deliberately change the project
+  constitution. Do not copy project principles that already apply unchanged.
+- Mark each principle that changes a project principle with an `Overrides: <project principle
+  name>` line so readers can see the conflict and its resolution.
+- Follow the resolved template's heading structure for the sections you keep. Leave out sections
+  that would only repeat the project constitution, and treat their placeholders as intentionally
+  not defined, not as missing information.
 
 Follow this execution flow:
 
@@ -85,7 +105,7 @@ Follow this execution flow:
      before the core template fallback. It MUST succeed before continuing.
    - If it fails, stop and report the resolution error; do not continue with only one contributing
      template layer.
-   - If `.specify/memory/constitution.md` exists, load it as the source of current project-specific
+   - If `TARGET` exists, load it as the source of current project-specific
      values and amendments. Preserve information that is still applicable when applying the newly
      resolved scaffold.
    - If it does not exist, use the resolved template as the initial document.
@@ -124,7 +144,7 @@ Follow this execution flow:
    - Dates ISO format YYYY-MM-DD.
    - Principles are declarative, testable, and free of vague language ("should" → replace with MUST/SHOULD rationale where appropriate).
 
-6. Write the completed constitution back to `.specify/memory/constitution.md` (overwrite).
+6. Write the completed constitution back to `TARGET` (overwrite), creating the file if needed.
 
 7. Output a final summary to the user with:
    - New version and bump rationale.
@@ -143,7 +163,7 @@ If the user supplies partial updates (e.g., only one principle revision), still 
 
 If critical info missing (e.g., ratification date truly unknown), insert `TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.
 
-Write only `.specify/memory/constitution.md`; do not create or modify template source files.
+Write only `TARGET`; do not create or modify template source files.
 
 ## Post-Execution Checks
 

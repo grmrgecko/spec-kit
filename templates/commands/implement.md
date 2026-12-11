@@ -94,6 +94,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **IF EXISTS**: Read contracts/ for API specifications and test requirements
    - **IF EXISTS**: Read research.md for technical decisions and constraints
    - **IF EXISTS**: Read /memory/constitution.md for governance constraints
+   - **IF EXISTS**: Read the sub project constitution, `constitution.md` in the parent directory of FEATURE_DIR (the spec root). It adds to the project constitution and wins where the two conflict
    - **IF EXISTS**: Read quickstart.md for integration scenarios
 
 4. **Project Setup Verification**:

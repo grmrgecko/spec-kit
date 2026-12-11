@@ -15,6 +15,12 @@ the agreement between them, with one authoritative owner per contract. Projects
 in the same repository can reference that contract directly; projects in
 separate repositories can consume a versioned artifact or synchronized copy.
 
+A monorepo can also keep a single Spec Kit project at the repository root and
+give each sub project its own **spec root**, the directory that holds its
+feature directories. That keeps one agent install and one set of slash commands
+at the root while specs live next to the code they describe. See
+[One project with sub project spec roots](#one-project-with-sub-project-spec-roots).
+
 ## Layout
 
 ```text
@@ -100,6 +106,99 @@ specify integration status     # reports apps/web's integration
 
 The validation rules are the same: the path must exist and contain `.specify/`,
 with no fallback to the current directory.
+
+## One project with sub project spec roots
+
+Initialize Spec Kit once at the repository root. Each sub project gets a spec
+root under its own directory:
+
+```text
+my-monorepo/
+├── .specify/
+│   ├── memory/constitution.md    # project constitution, applies everywhere
+│   └── spec-roots.yml            # lists the sub project spec roots
+├── apps/
+│   ├── web/
+│   │   └── specs/
+│   │       ├── constitution.md   # optional sub project constitution
+│   │       └── 001-login/
+│   └── api/
+│       └── specs/
+│           └── 001-rate-limits/
+└── specs/                        # default spec root, for repo-wide features
+```
+
+Do not put a `.specify/` directory in a sub project in this layout. Root
+resolution picks the nearest `.specify/`, so a nested one turns that sub project
+back into a separate Spec Kit project.
+
+### Listing spec roots
+
+`.specify/spec-roots.yml` tells `/speckit.specify` which spec roots exist and
+what each one covers:
+
+```yaml
+spec_roots:
+  - path: apps/web/specs
+    description: Next.js web frontend, pages, and client-side state
+  - path: apps/api/specs
+    description: REST API service, auth, and rate limiting
+```
+
+Paths are relative to the project root. `/speckit.specify` matches the feature
+description against each `description` and uses that spec root. When more than
+one entry fits, or none does, it asks you which to use. Features that belong to
+no sub project go in `specs/`, which stays the default.
+
+### Choosing a spec root explicitly
+
+Name the spec root in the command arguments to skip the matching:
+
+```text
+/speckit.specify --spec-root apps/web/specs Add a password reset page
+```
+
+For scripted runs, set `SPECIFY_SPEC_ROOT` or pass `--spec-root` (PowerShell:
+`-SpecRoot`) to the feature scripts:
+
+```bash
+export SPECIFY_SPEC_ROOT=apps/web/specs
+.specify/scripts/bash/create-new-feature.sh --json --short-name reset "Add a password reset page"
+```
+
+The flag wins over the variable, and the variable wins over `spec-roots.yml`.
+A relative spec root is joined to the project root, not the current directory.
+The spec root may not exist yet, but its parent must. A typo such as
+`apps/wbe/specs` errors instead of creating a new directory tree:
+
+```text
+ERROR: Spec root parent directory does not exist: apps/wbe/specs
+```
+
+Each spec root numbers its features on its own (`apps/web/specs/001-…` and
+`apps/api/specs/001-…`). The Git extension honors the same flag and variable,
+so branch numbers count the features already in the chosen spec root.
+
+You only choose a spec root when creating a feature. `.specify/feature.json`
+records the feature directory, for example `apps/web/specs/001-login`, and
+`/speckit.plan`, `/speckit.tasks`, and the rest work from there.
+
+### Sub project constitutions
+
+A sub project can add `constitution.md` to its spec root. Every command that
+reads the project constitution also reads the sub project constitution of the
+current feature's spec root. The sub project constitution adds to the project
+constitution, and where the two conflict, the sub project constitution wins
+for features in that spec root.
+
+Create or amend one by naming the spec root:
+
+```text
+/speckit.constitution --spec-root apps/web/specs Components MUST ship with Storybook stories
+```
+
+It writes only the principles that add to or change the project constitution,
+and marks each change with an `Overrides: <project principle name>` line.
 
 ## How `SPECIFY_INIT_DIR` reaches your agent
 

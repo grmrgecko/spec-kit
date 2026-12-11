@@ -28,7 +28,7 @@ MAX_BRANCH_LENGTH = 244  # GitHub enforces a 244-byte limit on branch names
 USAGE = (
     "Usage: create_new_feature_branch.py [--json] [--dry-run] "
     "[--allow-existing-branch] [--short-name <name>] [--number N] "
-    "[--timestamp] <feature_description>"
+    "[--timestamp] [--spec-root <dir>] <feature_description>"
 )
 
 HELP_TEXT = f"""{USAGE}
@@ -40,10 +40,12 @@ Options:
   --short-name <name> Provide a custom short name (2-4 words) for the branch
   --number N          Specify branch number manually (overrides auto-detection)
   --timestamp         Use timestamp prefix (YYYYMMDD-HHMMSS) instead of sequential numbering
+  --spec-root <dir>   Spec root scanned for existing feature numbers (default: SPECIFY_SPEC_ROOT, then specs)
   --help, -h          Show this help message
 
 Environment variables:
   GIT_BRANCH_NAME     Use this exact branch name, bypassing all prefix/suffix generation
+  SPECIFY_SPEC_ROOT   Default for --spec-root
 
 Configuration:
   branch_template     Optional git-config.yml template with {{author}}, {{app}}, {{number}}, {{slug}}
@@ -84,6 +86,7 @@ class Args:
     short_name: str = ""
     branch_number: str = ""
     use_timestamp: bool = False
+    spec_root: str = ""
     description_parts: list[str] = field(default_factory=list)
 
 
@@ -115,6 +118,12 @@ def parse_args(argv: list[str]) -> Args:
                 raise SystemExit(1)
         elif arg == "--timestamp":
             args.use_timestamp = True
+        elif arg == "--spec-root":
+            if i + 1 >= len(argv) or not argv[i + 1] or argv[i + 1].startswith("--"):
+                _err("Error: --spec-root requires a value")
+                raise SystemExit(1)
+            i += 1
+            args.spec_root = argv[i]
         elif arg in ("--help", "-h"):
             print(HELP_TEXT)
             raise SystemExit(0)
@@ -472,7 +481,19 @@ def main(argv: list[str]) -> int:
 
     has_git_repo = _local_has_git(repo_root)
 
-    specs_dir = repo_root / "specs"
+    # The spec root is resolved (and validated) by the core resolver. Without
+    # it, a requested spec root cannot be honored, so refuse rather than
+    # numbering against the wrong directory.
+    if core is not None and hasattr(core, "resolve_spec_root"):
+        specs_dir = Path(core.resolve_spec_root(repo_root, args.spec_root))
+    elif args.spec_root or os.environ.get("SPECIFY_SPEC_ROOT"):
+        _err(
+            "Error: --spec-root and SPECIFY_SPEC_ROOT require updated Spec Kit "
+            "core scripts (common.py with resolve_spec_root), which were not found."
+        )
+        return 1
+    else:
+        specs_dir = repo_root / "specs"
     config_file = repo_root / ".specify" / "extensions" / "git" / "git-config.yml"
 
     author_token = get_author_token(repo_root)

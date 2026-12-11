@@ -76,6 +76,32 @@ def get_repo_root(script_file: Path | None = None) -> Path:
     return Path.cwd().resolve()
 
 
+def resolve_spec_root(repo_root: Path, value: str | None = None) -> Path:
+    """Return the absolute spec root: the directory that holds feature directories.
+
+    *value* falls back to ``SPECIFY_SPEC_ROOT``, then ``specs``. A relative value
+    is joined to the project root. The spec root may not exist yet, but its
+    parent must, so a typo in a sub project name errors instead of creating a
+    new directory tree. Mirrors ``resolve_spec_root`` in common.sh.
+    """
+    raw = value or os.environ.get("SPECIFY_SPEC_ROOT") or "specs"
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = repo_root / candidate
+    candidate = Path(os.path.normpath(candidate))
+
+    if candidate.exists() and not candidate.is_dir():
+        print(f"ERROR: Spec root is not a directory: {raw}", file=sys.stderr)
+        raise SystemExit(1)
+    if not candidate.parent.is_dir():
+        print(
+            f"ERROR: Spec root parent directory does not exist: {raw}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    return candidate
+
+
 def get_current_branch() -> str:
     return os.environ.get("SPECIFY_FEATURE", "")
 
