@@ -19,7 +19,6 @@ import pytest
 
 from tests.conftest import requires_bash
 from tests.parity_helpers import (
-    HAS_POWERSHELL,
     bash_cmd,
     clean_env,
     install_scripts,
@@ -28,6 +27,7 @@ from tests.parity_helpers import (
     py_cmd,
     run,
 )
+from tests.powershell_helpers import HAS_PWSH, PWSH
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = "create-new-feature"
@@ -41,7 +41,7 @@ VARIANTS = [
     "python",
     pytest.param(
         "powershell",
-        marks=pytest.mark.skipif(not HAS_POWERSHELL, reason="no PowerShell available"),
+        marks=pytest.mark.skipif(not HAS_PWSH, reason="pwsh not available"),
     ),
 ]
 
@@ -247,13 +247,11 @@ def _git_ext_cmd(variant: str, *args: str) -> list[str]:
         return ["bash", str(GIT_EXT_BASH), *args]
     if variant == "python":
         return [sys.executable, str(GIT_EXT_PY), *args]
-    from tests.parity_helpers import POWERSHELL_EXE
-
     ps_args = [
         {"--json": "-Json", "--dry-run": "-DryRun", "--spec-root": "-SpecRoot"}.get(a, a)
         for a in args
     ]
-    return [POWERSHELL_EXE, "-NoProfile", "-File", str(GIT_EXT_PS), *ps_args]
+    return [PWSH, "-NoProfile", "-File", str(GIT_EXT_PS), *ps_args]
 
 
 def _run_git_ext(
