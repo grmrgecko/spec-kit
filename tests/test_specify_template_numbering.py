@@ -50,3 +50,14 @@ def test_existing_spec_check_precedes_spec_creation():
 
     assert reuse_step != -1, "specify.md no longer checks for an existing spec first"
     assert reuse_step < short_name_step < create_step
+
+
+def test_feature_scope_check_precedes_the_steps():
+    """A request holding several features must be split before any spec is chosen or created."""
+    text = SPECIFY_TEMPLATE.read_text(encoding="utf-8")
+    before_steps, start, _ = text.partition(MAIN_LIST_START)
+    _, heading, scope_section = before_steps.partition("### Feature Scope")
+
+    assert start and heading, "specify.md no longer checks for several features in one request"
+    assert "SPEC_ROOT/roadmap.md" in scope_section
+    assert "Specify only the first entry in this run" in scope_section

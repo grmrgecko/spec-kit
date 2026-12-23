@@ -7,15 +7,16 @@ cycle without the model losing track mid-implementation, you can break it into a
 specs" approach: one up-front pass decomposes a massive feature into self-contained
 specs, and each of those runs through its own specify/plan/tasks/implement cycle.
 
-> **When to reach for this.** Decomposition adds the most overhead of any strategy
-> in [Handling Complex Features](complex-features.md). Use it **only when the lighter
-> options there are insufficient** — first try limiting how many tasks run per
-> `/speckit.implement` invocation, then sub-agent delegation, then a combination.
-> Reach for a spec of specs only when even a single phase is too large to handle in
-> one run.
+> **When to use this.** Split a request that holds several capabilities, such as "build
+> this app" or "rebuild the GUI". Each capability has its own user stories and success
+> criteria, and can be built and changed without rewriting the others. If you have one
+> capability whose implementation is long, keep one spec and limit how much each
+> `/speckit.implement` run does. See [Handling Complex Features](complex-features.md).
 
-The rest of this page describes *how* to do it with the tools you already have. No
-new commands or extensions are required.
+`/speckit.specify` makes this check itself. When a request holds several capabilities, it
+proposes a roadmap, asks you to confirm it, writes `roadmap.md` in the spec root, and
+specifies the first entry. You can ask for a single spec instead. The rest of this page
+explains the roadmap so you can edit it, or write one by hand.
 
 ## The roadmap pass
 
@@ -44,24 +45,23 @@ The roadmap is deliberately shallow: it names and orders the sub-features but do
 
 ## The roadmap artifact
 
-The roadmap is an ordinary Markdown file you author and keep under version control —
-there is no special tooling behind it. Put it where the sub-specs can find it:
-
-- For a feature-scoped epic: `specs/<epic-slug>/roadmap.md`.
-- For a larger, cross-cutting epic: a top-level `ROADMAP.md`.
+The roadmap is an ordinary Markdown file that you keep under version control. It is
+`roadmap.md` in the spec root, normally `specs/roadmap.md`. A sub project with its own
+spec root has its own roadmap, such as `apps/web/specs/roadmap.md`. The commands look for
+it there. Each spec root has one roadmap, and later epics add rows to it.
 
 Each roadmap entry carries a stable id (used later for linking), a name, its intent,
 its scope boundary, its dependencies, a status, and — once the sub-spec exists — a
 link to it. A minimal template:
 
 ```markdown
-# Roadmap: <epic name>
+# Roadmap
 
 <One or two sentences: what the epic is and why it is being decomposed.>
 
 **Status legend**: planned · in-progress · done
 
-| ID | Sub-feature | Intent | Scope boundary | Depends on | Status | Sub-spec |
+| ID | Feature | Intent | Scope boundary | Depends on | Status | Spec |
 |----|-------------|--------|----------------|-----------|--------|----------|
 | R1 | <name>      | <one line> | <in / deferred> | —      | planned | — |
 | R2 | <name>      | <one line> | <in / deferred> | R1     | planned | — |
@@ -69,7 +69,7 @@ link to it. A minimal template:
 ```
 
 Keep the `ID` column immutable once a sub-spec references it — it is the anchor for
-traceability. Fill in the `Sub-spec` column with the path to each sub-feature's spec
+traceability. Fill in the `Spec` column with the path to each sub-feature's spec
 directory as you create it, and update `Status` as work progresses.
 
 ## Specifying each sub-feature
@@ -78,12 +78,14 @@ With the roadmap in hand, work through the entries one at a time using the norma
 Spec Kit flow — nothing new to learn:
 
 1. Pick the next roadmap entry whose dependencies are already `done` (or have none).
-2. Run `/speckit.specify` for just that slice, describing only its intent and scope
-   from the roadmap entry. Because the slice is bounded, its spec, plan, and tasks
-   stay well within the context window.
+2. Run `/speckit.specify R2` with the entry's ID, or ask it for the next entry. It takes
+   the intent and scope from the roadmap, links the new spec there, and marks the entry
+   `in-progress`. Because the slice is bounded, its spec, plan, and tasks stay well within
+   the context window.
 3. Run `/speckit.plan`, `/speckit.tasks`, and `/speckit.implement` for that slice as
    usual.
-4. Mark the roadmap entry `done` and move to the next one.
+4. `/speckit.implement` marks the entry `done` when all of its tasks are complete. Move to
+   the next one.
 
 Each slice is a complete, independent Spec Kit feature with its own
 `spec.md`/`plan.md`/`tasks.md`. The roadmap is what ties them together.
@@ -94,15 +96,15 @@ To keep scope and intent from drifting across separate runs, every sub-spec
 references its roadmap entry, and the roadmap links back — a simple, greppable,
 bidirectional convention:
 
-- **Sub-spec → roadmap.** In the sub-feature's `spec.md`, name the parent roadmap
-  and entry id in the `Input` / summary line, for example:
+- **Sub-spec → roadmap.** In the sub-feature's `spec.md`, name the entry ID in the
+  `Input` line, for example:
 
   ```markdown
-  **Input**: Parent roadmap: `specs/<epic>/roadmap.md` → entry **R3**. <feature description>
+  **Input**: Roadmap entry R3. <feature description>
   ```
 
-- **Roadmap → sub-spec.** In the roadmap table, set the entry's `Sub-spec` column to
-  the sub-feature's directory, e.g. `specs/<epic>-part-3/`.
+- **Roadmap → sub-spec.** In the roadmap table, set the entry's `Spec` column to
+  the sub-feature's directory, e.g. `specs/003-plan-changes/`.
 
 Because both directions are plain text, you can trace any sub-spec back to its place
 in the epic (and find its siblings) with a quick search — no tooling, no metadata
@@ -124,26 +126,38 @@ aligned:
   the same approach applies one level down. Recursion adds overhead, so only go as
   deep as the context problem actually requires.
 
+## Splitting a spec that is already too broad
+
+If one spec already covers a whole app, ask your agent to split it:
+
+1. Commit the current spec so the split is a reviewable diff.
+2. Write the roadmap from the capabilities the spec already describes.
+3. Move each user story, requirement, success criterion, and edge case into the spec that
+   owns it. Move the text, do not copy it, and check that nothing is left without an owner.
+4. Keep the requirement IDs, so references in code, tests, and tasks still work.
+5. Move open tasks to the `tasks.md` of the spec they belong to. Keep the finished plan and
+   tasks as the record of the first build.
+
 ## Worked example
 
 Suppose the epic is **"Add a self-service billing portal"** — far too large for a
 single cycle. The roadmap pass breaks it into three independently-specifiable
 slices.
 
-`specs/billing-portal/roadmap.md`:
+`specs/roadmap.md`:
 
 ```markdown
-# Roadmap: Self-service billing portal
+# Roadmap
 
 Let customers view invoices, manage payment methods, and change plans without
 contacting support. Too large for one cycle, so it is split into independent slices.
 
 **Status legend**: planned · in-progress · done
 
-| ID | Sub-feature        | Intent                                   | Scope boundary                              | Depends on | Status  | Sub-spec |
+| ID | Feature            | Intent                                   | Scope boundary                              | Depends on | Status  | Spec |
 |----|--------------------|------------------------------------------|---------------------------------------------|-----------|---------|----------|
-| R1 | Invoice history    | Customers view and download past invoices | Read-only; no payment actions               | —         | done    | specs/billing-invoices/ |
-| R2 | Payment methods    | Add, remove, and set a default card       | No plan changes; assumes invoices exist     | R1        | in-progress | specs/billing-payment-methods/ |
+| R1 | Invoice history    | Customers view and download past invoices | Read-only; no payment actions               | —         | done    | specs/001-billing-invoices/ |
+| R2 | Payment methods    | Add, remove, and set a default card       | No plan changes; assumes invoices exist     | R1        | in-progress | specs/002-billing-payment-methods/ |
 | R3 | Plan changes       | Upgrade/downgrade the subscription plan   | Uses R2's default payment method            | R1, R2    | planned | — |
 ```
 
@@ -153,7 +167,7 @@ Each slice is then specified on its own. For example, the **R2** sub-feature's
 ```markdown
 # Feature Specification: Billing — payment methods
 
-**Input**: Parent roadmap: `specs/billing-portal/roadmap.md` → entry **R2**.
+**Input**: Roadmap entry R2.
 Let customers add, remove, and set a default payment method in the billing portal.
 ```
 

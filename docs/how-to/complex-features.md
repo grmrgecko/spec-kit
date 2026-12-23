@@ -58,15 +58,15 @@ For very large features, combine scoping and delegation:
 
 ## Option 4: Decompose the Feature Into Smaller Specs
 
-When even a single phase overwhelms the context, break the feature into
-independently specified sub-features. Each sub-feature gets its own
+When the request holds several capabilities, or even a single phase overwhelms the
+context, break it into independently specified sub-features. Each sub-feature gets its own
 `spec.md`, `plan.md`, and `tasks.md`, and runs through its own
 specify/plan/tasks/implement cycle.
 
 This is the "spec of specs" approach: a first pass breaks a massive feature into
 smaller, self-contained specs that can each be implemented without overwhelming the
-model. It adds the most overhead, so reserve it for features that are too large to
-handle any other way.
+model. `/speckit.specify` proposes this split when a request holds several capabilities
+that could each be built and tested alone.
 
 See [Spec of Specs](spec-of-specs.md) for the full procedure — how to run the
 roadmap pass, structure the roadmap artifact, link sub-specs back to it, and a worked
@@ -79,9 +79,9 @@ example.
 | Limit to N tasks or a phase | Any agent; simplest; no sub-agent support needed |
 | Sub-agent delegation | Agents that support sub-agents; maximizes parallelism |
 | Combine scoping + delegation | Large features on sub-agent-capable agents; balances both |
-| Decompose into smaller specs | When even a single phase overwhelms the context |
+| Decompose into smaller specs | Requests with several capabilities, or when even a single phase overwhelms the context |
 
 For most cases, limiting task scope per run is the simplest fix. Reach for
 sub-agent delegation when your agent supports it and you want parallelism, and
-decompose into smaller specs only when a single phase is still too large to
-handle in one run.
+decompose into smaller specs when the request holds several capabilities or a
+single phase is still too large to handle in one run.

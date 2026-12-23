@@ -74,6 +74,33 @@ A relative spec root is relative to the project root (the directory that contain
 
 This choice depends only on the user input and the project files, so when a `before_specify` hook creates a git branch, resolve `SPEC_ROOT` before running that hook and pass `--spec-root SPEC_ROOT` (PowerShell: `-SpecRoot SPEC_ROOT`) to its script. Branch numbering then also counts the features already in `SPEC_ROOT`.
 
+### Feature Scope
+
+One spec describes one capability. A request such as "build this app", "rebuild the GUI", or "match everything the old version does" names a product, and a product holds several capabilities. Do this check before the steps below, so that each capability is matched on its own.
+
+- If `SPEC_ROOT/roadmap.md` exists, read it. If the user named one of its entries (for example `R3`) or asked for the next one, that entry is the feature description. For "next", take the first `planned` entry whose dependencies are all `done`. If no entry is ready, tell the user what each remaining entry is waiting for and stop.
+- If the user explicitly asked for a single spec, or named the feature directory or the existing spec to use, follow that instruction and do not split.
+- Otherwise, list the capabilities in the request. When it refers to an existing app, document, or codebase for its scope, read enough of that source to list what it covers. Two parts are separate capabilities when each has its own user stories and success criteria, and each could be built, tested, and later changed without rewriting the other's requirements.
+- **Keep it as one feature** when the parts only make sense together. Do not split by technical layer (UI, API, storage), by single action (create, edit, delete), or by user story. Several user stories in one spec are normal.
+- **Split it** when there are two or more separate capabilities. Then:
+  1. Draw up one entry per capability, ordered so that dependencies come first. Give each a scope boundary that says what is in and which entry owns what is left out. Put a requirement that several entries share in the entry that owns the behavior, and have the others refer to it. The first entry must still deliver something that can be demonstrated.
+  2. Show the user the proposed entries and ask them to confirm, change, or decline the split before writing anything. If they decline, continue with one spec. If nobody can answer (a non-interactive run), use the proposed split and say so in the completion report.
+  3. Write the entries to `SPEC_ROOT/roadmap.md`, creating `SPEC_ROOT` if needed. If the file exists, add rows to it and continue its numbering. Never renumber or reuse an ID.
+
+     ```markdown
+     # Roadmap
+
+     **Status legend**: planned, in-progress, done
+
+     | ID | Feature | Intent | Scope boundary | Depends on | Status | Spec |
+     |----|---------|--------|----------------|------------|--------|------|
+     | R1 | [name] | [one line] | [what is in; what belongs to another entry] | - | planned | - |
+     ```
+
+  4. Specify only the first entry in this run. From here on, that entry is the feature description. Leave the other entries `planned`; each gets its own `__SPECKIT_COMMAND_SPECIFY__` run.
+
+When the feature comes from a roadmap entry, start the spec's `Input` line with `Roadmap entry R1.` (using the real ID), keep the spec inside the entry's scope boundary, and after writing the spec set the entry's `Spec` column to the feature directory and its `Status` to `in-progress`.
+
 ### Steps
 
 Given that feature description, do this:
@@ -86,6 +113,7 @@ Given that feature description, do this:
    - Otherwise, list the directories under `SPEC_ROOT` and read the title, overview, user stories, and functional requirements of each `spec.md`. Stop reading as soon as the decision is clear.
    - **Update an existing spec** when the description modifies, extends, refines, or fixes behavior that spec already describes, or adds something that only makes sense as part of that feature. Examples: a new option on an existing command, a changed validation rule, a newly discovered edge case, a bug fix in existing behavior, a follow-up ask about the same feature.
    - **Create a new spec** when the description introduces a capability that stands on its own, with its own user stories and success criteria, even if it touches the same code as an existing spec.
+   - A spec that covers a whole product does not own every later request about that product. If the description is a capability of its own, create a new spec for it, and tell the user in the completion report that the broad spec could be split.
    - If two or more existing specs are equally plausible owners, or it is genuinely unclear whether the change is a refinement or a new capability, ask the user which spec to use before writing anything. List the candidates with one line each on why they fit, plus the option to create a new spec.
 
    Record the decision (`CREATE` or `UPDATE <existing directory>`) and the reason for the completion report.
@@ -314,6 +342,7 @@ Report completion to the user with:
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
 - `SPEC_FILE` — the spec file path
 - Whether a new spec was created or an existing spec was updated, and why
+- When the request was split or came from a roadmap: the path of `roadmap.md`, the entry specified in this run, and the `planned` entries that remain, with the `__SPECKIT_COMMAND_SPECIFY__` invocation for the next one
 - When an existing spec was updated: any downstream artifacts in that directory (`plan.md`, `tasks.md`, ...) that now need refreshing
 - Checklist results summary
 - Readiness for the next phase (`__SPECKIT_COMMAND_CLARIFY__` or `__SPECKIT_COMMAND_PLAN__`)
@@ -322,7 +351,7 @@ Report completion to the user with:
 
 ## Quick Guidelines
 
-- Organize specs by logical feature area. One spec describes one coherent capability and grows as that capability changes. Do not create a spec per request.
+- Organize specs by logical feature area. One spec describes one coherent capability and grows as that capability changes. Do not create a spec per request, and do not put a whole product in one spec.
 - Focus on **WHAT** users need and **WHY**.
 - Avoid HOW to implement (no tech stack, APIs, code structure).
 - Written for business stakeholders, not developers.
@@ -386,6 +415,7 @@ Success criteria must be:
 
 ## Done When
 
+- [ ] Request checked for separate capabilities; split confirmed and recorded in `roadmap.md` when there are several
 - [ ] Existing specs checked before creating a new one; create/update decision reported
 - [ ] Specification written to `SPEC_FILE` and validated against quality checklist
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above

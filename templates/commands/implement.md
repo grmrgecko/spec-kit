@@ -214,7 +214,9 @@ Check if `.specify/extensions.yml` exists in the project root.
 
 ## Completion Report
 
-Report final status with summary of completed work.
+If every task in `tasks.md` is marked `[X]` and a `roadmap.md` in the parent directory of `FEATURE_DIR` has an entry whose `Spec` column names this feature, set that entry's `Status` to `done`.
+
+Report final status with summary of completed work. If the roadmap still has `planned` entries, name the next one whose dependencies are all `done`.
 
 ## Done When
 
